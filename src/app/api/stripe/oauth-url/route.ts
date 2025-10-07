@@ -7,7 +7,7 @@ export async function GET() {
       response_type: 'code',
       client_id: process.env.STRIPE_CLIENT_ID!,
       scope: 'read_write',
-      redirect_uri: `${process.env.NEXTAUTH_URL}/api/stripe/connect`
+      redirect_uri: `${process.env.NEXTAUTH_URL || 'https://metricmate.vercel.app'}/api/stripe/connect`
     })
 
     return NextResponse.json({ url })
