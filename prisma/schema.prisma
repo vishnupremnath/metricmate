@@ -1,0 +1,143 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Stripe connection
+  stripeAccountId String?
+  stripeConnected Boolean @default(false)
+  lastSyncAt      DateTime?
+
+  // Relations
+  customers     Customer[]
+  subscriptions Subscription[]
+  invoices     Invoice[]
+  events       Event[]
+
+  @@map("users")
+}
+
+model Customer {
+  id                String   @id @default(cuid())
+  stripeCustomerId  String   @unique
+  email             String
+  name              String?
+  created           DateTime
+  userId            String
+  subscriptionCount Int      @default(0)
+  totalSpent        Float    @default(0)
+  lastActivityAt    DateTime?
+
+  // Relations
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subscriptions Subscription[]
+  invoices     Invoice[]
+
+  @@map("customers")
+}
+
+model Subscription {
+  id                String   @id @default(cuid())
+  stripeSubscriptionId String @unique
+  customerId        String
+  userId            String
+  status            String   // active, canceled, past_due, etc.
+  currentPeriodStart DateTime
+  currentPeriodEnd   DateTime
+  cancelAtPeriodEnd Boolean @default(false)
+  canceledAt        DateTime?
+  created           DateTime
+  updated           DateTime
+  planId            String
+  planName          String
+  planAmount        Float
+  planInterval      String   // month, year
+  trialStart        DateTime?
+  trialEnd          DateTime?
+
+  // Relations
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  invoices Invoice[]
+
+  @@map("subscriptions")
+}
+
+model Invoice {
+  id              String   @id @default(cuid())
+  stripeInvoiceId String   @unique
+  customerId      String
+  subscriptionId  String?
+  userId          String
+  amount          Float
+  amountPaid      Float
+  status          String   // paid, open, void, etc.
+  created         DateTime
+  dueDate         DateTime?
+  paidAt          DateTime?
+  periodStart     DateTime?
+  periodEnd       DateTime?
+
+  // Relations
+  customer    Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("invoices")
+}
+
+model Event {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String   // subscription.created, customer.deleted, etc.
+  data      Json
+  processed Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("events")
+}
+
+model MetricSnapshot {
+  id        String   @id @default(cuid())
+  userId    String
+  date      DateTime
+  mrr       Float
+  arr       Float
+  customers Int
+  churnRate Float
+  ltv       Float
+  createdAt DateTime @default(now())
+
+  @@unique([userId, date])
+  @@map("metric_snapshots")
+}
+
+model Alert {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String   // churn_spike, revenue_drop, etc.
+  message   String
+  data      Json
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@map("alerts")
+}
